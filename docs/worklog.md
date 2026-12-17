@@ -23296,3 +23296,41 @@ Web Push（アプリを閉じても届く通知）実装：クライアント/SW
 ### コミット
 - ハッシュ: （後述）
 - メッセージ: feat: 外部カレンダー連携（ICS一括/購読フィード/LINE/Google双方向）を構築
+
+## 2026-12-17 (追補3) env: MacBook(claude.ai/code)  branch: main
+
+### 作業名
+カレンダー連携UXを「連携する」ボタン形式に全面刷新＋外部→Familink自動取り込み
+
+### 変更ファイル
+- app-source/familink.html（連携UI刷新・購読エンジン・CAL_IMPORT_URLフラグ・PERSIST+2キー・起動時自動取込）
+- docs/edge-functions/calendar-import/index.ts（新規・SSRF対策入りICS取得proxy）
+- docs/CALENDAR-SYNC-SETUP.md（新UX向けに全面更新）
+- docs/index.html / docs/sw.js（v20261217d）
+
+### 変更内容
+- ユーザー指摘「.ics書き出し→コピペは初心者が迷う」を受け、UIをiOS設定風のプロバイダカードに刷新：
+  Google / iPhone(iCloud) / Yahoo の「連携する」ボタン。.ics書き出し/取り込み/LINEは「その他」に格下げ。
+- Google: ログインで自動双方向（既存Edge Function）。iPhone/Yahoo: 共有リンクを貼るだけで外部予定が自動取込。
+- 外部→Familink 自動取り込みエンジン実装: calendar-import Edge Function（CORS回避・SSRF対策）＋
+  client（購読URL保存 S.calSubs、parseIcsText再利用でマージ・置換、起動時/手動更新、解除）。
+- 未設定時は「初回設定が必要」の案内を表示（§13.4）。フラグ空の間は無害。
+
+### テスト結果
+- node qa_full_test.js → 84/84 PASS
+- カレンダー4スイート 37/0、content 22/0・pageerror0
+- 新ハブ表示/プロバイダカード/貼付シート/webcal→https正規化・保存を確認（pageerror0）
+
+### 未確認事項
+- iPhone/Yahoo取込は calendar-import のデプロイ+CAL_IMPORT_URL設定、Googleは前回同様の設定が前提（手順書: docs/CALENDAR-SYNC-SETUP.md）。
+- 外部取込は読み取り専用・一方向（Apple/Yahooは双方向APIが存在しないため）。
+
+### iPhone確認ポイント
+- カレンダー右上「連携」→「連携する」ボタン3枚。iPhone/Yahooは共有リンク貼付で取り込みUIが出ること。
+
+### 次にやること
+- （ユーザー）Google Cloud 認証情報と calendar-import デプロイで有効化。
+
+### コミット
+- ハッシュ: （後述）
+- メッセージ: feat: カレンダー連携UXを「連携する」ボタン形式へ刷新＋外部カレンダー自動取り込み
