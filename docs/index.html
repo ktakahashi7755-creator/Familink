@@ -5,7 +5,7 @@
 /* Familink: オフライン対応＋即時起動。版数 V は docs 同期(§12.3)で更新する。
    通常は開いた瞬間にキャッシュから即表示。新版がある時だけ SW が自動で入れ替わり、
    1回だけ自動リロードして最新へ（古いキャッシュに張り付かない・手動操作不要）。 */
-var V='v20261217b';
+var V='v20261217c';
 if('serviceWorker' in navigator){
   var _flReloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', function(){
@@ -4418,7 +4418,7 @@ select:focus-visible, a:focus-visible {
       </button>
     </div>
     <div style="display:flex;gap:6px;">
-      <button class="cal-today-pill" onclick="openIcsImportModal()" title="カレンダーを連携する" aria-label="カレンダーを連携する" style="background:var(--bg-muted);color:var(--text-sub);padding:0 10px;font-weight:700;display:inline-flex;align-items:center;gap:4px;">
+      <button class="cal-today-pill" onclick="openCalSyncModal()" title="カレンダー連携" aria-label="カレンダー連携" style="background:var(--bg-muted);color:var(--text-sub);padding:0 10px;font-weight:700;display:inline-flex;align-items:center;gap:4px;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         連携
       </button>
@@ -6434,6 +6434,12 @@ const SK = 'familink_v3';
    ============================================================ */
 const SUPABASE_URL = 'https://jrmzzizjlkrogrbtzyuz.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_jz3KFVHZH7_9Ioz8JWp-Fw_Rc9iovm9';
+/* ── 外部カレンダー連携 有効化フラグ（サーバ設定後に値を入れると有効化）──
+   CAL_FEED_URL: 購読フィード Edge Function のベースURL（例 SUPABASE_URL + '/functions/v1/calendar-feed'）。空=未設定
+   GOOGLE_CAL_CLIENT_ID: Google OAuth クライアントID（docs/CALENDAR-SYNC-SETUP.md）。空=未設定
+   いずれも空の間は UI 上「準備中（サーバ設定で有効化）」と明示し、誤解を招かない（§13.4）。 */
+const CAL_FEED_URL = '';
+const GOOGLE_CAL_CLIENT_ID = '';
 let _sbClient = null;     // 初期化済み Supabase client（失敗時は null のまま）
 let SUPA_OK   = false;    // クライアントが利用可能なら true
 let _sbAuthSub = null;    // onAuthStateChange 解除用
@@ -8858,7 +8864,7 @@ let S = {
 };
 
 const APP_VERSION = 'v1.4.0';
-const PERSIST = ['loggedIn','user','events','tasks','txs','posts','announces','health','prep','prepRoutines','notifs','budgetY','budgetM','folders','docs','albumPhotos','faceGroups','ocrImports','ocrScanUsage','albumPrefs','kanbanCols','tkVisibleMembers','budgetVisibleMembers','calVisibleMembers','userPhotos','userAvatars','userAvatarType','isPremiumUser','premiumPaid','homeOrder','customBoards','boardItems','boardSections','userProfile','onboardCompleted','boardCustomTabs','defaultCustomBoardsSeeded','shoppingItems','shoppingFrequent','shoppingHistory','shoppingTab','members','recurringTxs','cashflowSettings','budgetTab','shoppingMigrated','hokuContext','hokuQuickSave','hokuApiUrl','hokuApiKey','hokuChatMode','hokuAiOff','hokuDailyUsage','hokuAiUsage','guideSeen','albumFolders','notifPrefs','account','demoSeeded','memos','memoFolders','tabConfig','widgetItems','workspaces','currentWorkspaceId','demoProfiles','activeDemoProfileId','demoModeEnabled','demoBackupBeforeApply','demoProfilesSeeded','supaSession','supaEntryChoice','familyId','familyIdOwner','familyIdSetByUser','trialStartedAt','browserNotifEnabled','webPushEnabled','lastActiveDate','activeStreak','loginBonus','shop','activeTheme','hokuOwnedSkins','hokuEquippedSkin','hokuShopPurchaseHistory','homeNote','_deletions'];
+const PERSIST = ['loggedIn','user','events','tasks','txs','posts','announces','health','prep','prepRoutines','notifs','budgetY','budgetM','folders','docs','albumPhotos','faceGroups','ocrImports','ocrScanUsage','albumPrefs','kanbanCols','tkVisibleMembers','budgetVisibleMembers','calVisibleMembers','userPhotos','userAvatars','userAvatarType','isPremiumUser','premiumPaid','homeOrder','customBoards','boardItems','boardSections','userProfile','onboardCompleted','boardCustomTabs','defaultCustomBoardsSeeded','shoppingItems','shoppingFrequent','shoppingHistory','shoppingTab','members','recurringTxs','cashflowSettings','budgetTab','shoppingMigrated','hokuContext','hokuQuickSave','hokuApiUrl','hokuApiKey','hokuChatMode','hokuAiOff','hokuDailyUsage','hokuAiUsage','guideSeen','albumFolders','notifPrefs','account','demoSeeded','memos','memoFolders','tabConfig','widgetItems','workspaces','currentWorkspaceId','demoProfiles','activeDemoProfileId','demoModeEnabled','demoBackupBeforeApply','demoProfilesSeeded','supaSession','supaEntryChoice','familyId','familyIdOwner','familyIdSetByUser','trialStartedAt','browserNotifEnabled','webPushEnabled','lastActiveDate','activeStreak','loginBonus','shop','activeTheme','hokuOwnedSkins','hokuEquippedSkin','hokuShopPurchaseHistory','homeNote','calFeedToken','googleCalConnected','googleCalLastSync','googleCalId','calSyncDir','_deletions'];
 
 function saveS() {
   const d = {};
@@ -14178,6 +14184,336 @@ function showIcsFallback(text) {
     document.body.appendChild(modal);
   }
   document.getElementById('ics-fallback-text').value = text;
+}
+
+/* ============================================================
+   外部カレンダー連携 v2（Wave 265）— 一括書き出し / 購読 / LINE / 統一ハブ
+   ICS（iCalendar / RFC5545）共通形式で Apple・Google・Yahoo に対応。依存ゼロ。
+   LINE は公式の予定同期 API が無いため「トークへ共有」で対応。
+   Google 双方向は Edge Function（google-calendar-sync）+ OAuth（要サーバ設定）。
+   ============================================================ */
+
+/* RFC5545 テキストエスケープ */
+function _icsEsc(s){
+  return String(s==null?'':s)
+    .replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,')
+    .replace(/\r?\n/g,'\\n');
+}
+function _icsDateCompact(d){ return String(d||'').replace(/-/g,''); }
+function _icsTimeCompact(t){ var p=String(t||'09:00').split(':'); return String(p[0]||'09').padStart(2,'0')+String(p[1]||'00').padStart(2,'0')+'00'; }
+function _addDaysStr(dateStr, n){
+  try{ var d=new Date(String(dateStr)+'T00:00:00'); d.setDate(d.getDate()+(n||0));
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }catch(e){ return dateStr; }
+}
+
+/* Asia/Tokyo 固定（Familink は JST 前提）。VTIMEZONE 同梱で取込先の時差ズレを防ぐ */
+var _ICS_VTIMEZONE = [
+  'BEGIN:VTIMEZONE','TZID:Asia/Tokyo',
+  'BEGIN:STANDARD','DTSTART:19700101T000000',
+  'TZOFFSETFROM:+0900','TZOFFSETTO:+0900','TZNAME:JST',
+  'END:STANDARD','END:VTIMEZONE'
+];
+
+function _evToRRULE(ev){
+  var base='';
+  switch(ev.repeat){
+    case 'daily':    base='FREQ=DAILY'; break;
+    case 'weekdays': base='FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'; break;
+    case 'weekly':   base='FREQ=WEEKLY'; break;
+    case 'monthly':  base='FREQ=MONTHLY'; break;
+    case 'yearly':   base='FREQ=YEARLY'; break;
+    case 'custom':
+      var f={day:'DAILY',week:'WEEKLY',month:'MONTHLY',year:'YEARLY'}[ev.repeatUnit];
+      if(f) base='FREQ='+f+';INTERVAL='+(ev.repeatInterval||1);
+      break;
+  }
+  if(!base) return '';
+  if(ev.repeatUntil) base += ';UNTIL='+_icsDateCompact(ev.repeatUntil)+'T235900Z';
+  return 'RRULE:'+base;
+}
+
+/* 1 予定 → VEVENT 行配列（終日 / 時刻 / 繰り返し / リマインド対応） */
+function _evToVEVENT(ev){
+  var L=[];
+  var dtstamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  var ds=_icsDateCompact(ev.date||todayStr());
+  L.push('BEGIN:VEVENT');
+  L.push('UID:'+(ev.id||uid())+'@familink');
+  L.push('DTSTAMP:'+dtstamp);
+  if(ev.allDay){
+    var endD=(ev.endDate && ev.endDate>=ev.date) ? ev.endDate : ev.date;
+    L.push('DTSTART;VALUE=DATE:'+ds);
+    L.push('DTEND;VALUE=DATE:'+_icsDateCompact(_addDaysStr(endD,1)));
+  } else {
+    var st=_icsTimeCompact(ev.time||'09:00');
+    var endDate=(ev.endDate && ev.endDate>=ev.date) ? ev.endDate : ev.date;
+    var endT;
+    if(ev.endTime){ endT=_icsTimeCompact(ev.endTime); }
+    else {
+      var hh=parseInt(String(ev.time||'09:00').split(':')[0],10); if(isNaN(hh)) hh=9;
+      var mm=String(ev.time||'09:00').split(':')[1]||'00';
+      endT=String((hh+1)%24).padStart(2,'0')+mm+'00';
+    }
+    L.push('DTSTART;TZID=Asia/Tokyo:'+ds+'T'+st);
+    L.push('DTEND;TZID=Asia/Tokyo:'+_icsDateCompact(endDate)+'T'+endT);
+  }
+  L.push('SUMMARY:'+_icsEsc(ev.title||'予定'));
+  var memName = ev.member ? ((getMem(ev.member)&&getMem(ev.member).name)||'') : '';
+  var dp=[]; if(ev.note) dp.push(ev.note); if(memName) dp.push('担当：'+memName); dp.push('（Familink）');
+  L.push('DESCRIPTION:'+_icsEsc(dp.join('\n')));
+  if(ev.location) L.push('LOCATION:'+_icsEsc(ev.location));
+  var rr=_evToRRULE(ev); if(rr) L.push(rr);
+  if(ev.remind!=='' && ev.remind!=null && !isNaN(parseInt(ev.remind,10))){
+    L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+_icsEsc(ev.title||'予定'),'TRIGGER:-PT'+parseInt(ev.remind,10)+'M','END:VALARM');
+  }
+  L.push('END:VEVENT');
+  return L;
+}
+
+/* 予定配列 → VCALENDAR 文字列 */
+function buildICSFromEvents(events){
+  var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Familink//Calendar//JP','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Familink','X-WR-TIMEZONE:Asia/Tokyo'];
+  L=L.concat(_ICS_VTIMEZONE);
+  (events||[]).forEach(function(ev){ L=L.concat(_evToVEVENT(ev)); });
+  L.push('END:VCALENDAR');
+  return L.join('\r\n');
+}
+
+/* iOS 対応の .ics ダウンロード（単一・一括共通） */
+function _downloadICS(content, filename){
+  var ua=navigator.userAgent||'';
+  var isIOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&'ontouchend' in document);
+  try{
+    if(isIOS){
+      var dataUrl='data:text/calendar;charset=utf-8,'+encodeURIComponent(content);
+      var w=window.open(dataUrl,'_blank','noopener,noreferrer');
+      if(!w){ try{ window.location.href=dataUrl; }catch(e2){} }
+      showToast('カレンダーで開く画面を表示しました。「追加」を押してください。');
+    } else {
+      var blob=new Blob([content],{type:'text/calendar;charset=utf-8'});
+      var url=URL.createObjectURL(blob);
+      var a=document.createElement('a'); a.href=url; a.download=filename||'familink.ics'; a.rel='noopener';
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(e){} },200);
+      showToast('.ics を書き出しました');
+    }
+    return true;
+  }catch(e){
+    showIcsFallback(content);
+    showToast('ダウンロードできなかったためテキスト表示しました','warn');
+    return false;
+  }
+}
+
+/* 全予定を一括書き出し（現在のワークスペース分） */
+function exportAllEventsToIcs(){
+  var wid=(typeof curWsId==='function')?curWsId():null;
+  var evs=(S.events||[]).filter(function(e){ return !wid || !e.workspaceId || e.workspaceId===wid; });
+  if(!evs.length){ showToast('書き出せる予定がありません','info'); return; }
+  _downloadICS(buildICSFromEvents(evs), 'familink-calendar.ics');
+  try{ closeModal('m-cal-sync'); }catch(e){}
+}
+
+/* ── LINE 共有（公式の予定同期 API は無いため、トークへテキスト送信）── */
+function _evShareText(ev){
+  var memName = ev.member ? ((getMem(ev.member)&&getMem(ev.member).name)||'') : '';
+  var when=(ev.date||'')+(ev.allDay?'（終日）':(ev.time?(' '+ev.time+(ev.endTime?'〜'+ev.endTime:'')):''));
+  var lines=['【予定】'+(ev.title||'予定'), when];
+  if(ev.location) lines.push('場所：'+ev.location);
+  if(memName) lines.push('担当：'+memName);
+  if(ev.note) lines.push(String(ev.note));
+  lines.push('— Familink');
+  return lines.join('\n');
+}
+function shareEventToLine(evId){
+  var ev=(S.events||[]).find(function(e){return e.id===evId;});
+  if(!ev){ showToast('予定が見つかりません','error'); return; }
+  try{ window.open('https://line.me/R/msg/text/?'+encodeURIComponent(_evShareText(ev)),'_blank','noopener,noreferrer'); }catch(e){}
+}
+function shareMonthToLine(){
+  var ym=todayStr().slice(0,7);
+  var wid=(typeof curWsId==='function')?curWsId():null;
+  var evs=(S.events||[]).filter(function(e){ return String(e.date||'').slice(0,7)===ym && (!wid||!e.workspaceId||e.workspaceId===wid); })
+    .sort(function(a,b){ return String((a.date||'')+(a.time||'')).localeCompare(String((b.date||'')+(b.time||''))); });
+  if(!evs.length){ showToast('今月の予定がありません','info'); return; }
+  var txt='【'+ym.slice(0,4)+'年'+ym.slice(5,7)+'月の予定】\n'
+    + evs.map(function(e){ return '・'+String(e.date||'').slice(8)+'日 '+(e.allDay?'終日':(e.time||''))+' '+(e.title||''); }).join('\n')
+    + '\n— Familink';
+  try{ window.open('https://line.me/R/msg/text/?'+encodeURIComponent(txt),'_blank','noopener,noreferrer'); }catch(e){}
+}
+
+/* ── 購読フィード（webcal 自動更新）── 有効化は CAL_FEED_URL 設定後 */
+function _calFeedToken(){
+  if(!S.calFeedToken){
+    try{
+      var a=new Uint8Array(16);
+      (window.crypto||window.msCrypto).getRandomValues(a);
+      S.calFeedToken=Array.from(a).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+    }catch(e){ S.calFeedToken=String(Date.now())+Math.random().toString(16).slice(2); }
+    saveS();
+  }
+  return S.calFeedToken;
+}
+function _calFeedUrl(scheme){
+  if(!CAL_FEED_URL) return '';
+  var fam=encodeURIComponent(S.familyId||'');
+  var tok=encodeURIComponent(_calFeedToken());
+  var httpsUrl=CAL_FEED_URL+'?family='+fam+'&token='+tok;
+  return (scheme==='webcal') ? httpsUrl.replace(/^https?:\/\//,'webcal://') : httpsUrl;
+}
+/* 購読トークンをサーバ(fl_cal_feeds)へ登録。フィード関数がこの値と照合する。未設定/未ログイン時は無害 */
+async function _ensureCalFeedRegistered(){
+  try{
+    if(!CAL_FEED_URL || !_sbClient || !S.familyId) return;
+    await _sbClient.from('fl_cal_feeds').upsert({ family_id:S.familyId, token:_calFeedToken(), updated_at:new Date().toISOString() });
+  }catch(e){}
+}
+function copyCalFeedUrl(){
+  var u=_calFeedUrl('https'); if(!u){ showToast('購読URLはサーバ設定後に有効になります','info'); return; }
+  _ensureCalFeedRegistered();
+  try{ navigator.clipboard.writeText(u).then(function(){ showToast('購読URLをコピーしました'); }); }catch(e){ showIcsFallback(u); }
+}
+function openCalFeedSubscribe(){
+  var u=_calFeedUrl('webcal'); if(!u){ showToast('購読URLはサーバ設定後に有効になります','info'); return; }
+  _ensureCalFeedRegistered();
+  try{ window.location.href=u; }catch(e){ copyCalFeedUrl(); }
+}
+
+/* ── Google 双方向同期（クライアント側）── 有効化は GOOGLE_CAL_CLIENT_ID 設定後 */
+function _googleCalFnUrl(){ return SUPABASE_URL+'/functions/v1/google-calendar-sync'; }
+function startGoogleCalConnect(){
+  if(!GOOGLE_CAL_CLIENT_ID){ showToast('Google連携はサーバ設定後に有効になります（手順書: CALENDAR-SYNC-SETUP）','info'); return; }
+  try{
+    var redirect=location.origin+location.pathname;
+    var state=(S.familyId||'')+'|'+Math.random().toString(16).slice(2);
+    try{ sessionStorage.setItem('gcal_state', state); }catch(_){}
+    var p=new URLSearchParams({
+      client_id:GOOGLE_CAL_CLIENT_ID,
+      redirect_uri:redirect,
+      response_type:'code',
+      scope:'https://www.googleapis.com/auth/calendar.events',
+      access_type:'offline', prompt:'consent', state:state
+    });
+    location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p.toString();
+  }catch(e){ showToast('連携の開始に失敗しました','error'); }
+}
+/* アプリ起動時：Google からの戻り（?code&state）を検出して交換 */
+async function handleGoogleCalRedirect(){
+  if(!GOOGLE_CAL_CLIENT_ID) return;
+  try{
+    var q=new URLSearchParams(location.search||'');
+    var code=q.get('code'), state=q.get('state');
+    if(!code || !state) return;
+    var saved=''; try{ saved=sessionStorage.getItem('gcal_state')||''; }catch(_){}
+    if(saved && state!==saved) return;
+    var redirect=location.origin+location.pathname;
+    var r=await fetch(_googleCalFnUrl(),{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY},
+      body:JSON.stringify({action:'exchange',code:code,redirect_uri:redirect,familyId:(S.familyId||state.split('|')[0])})});
+    var j=await r.json().catch(function(){return{};});
+    if(r.ok && j && j.ok){
+      S.googleCalConnected=true; S.googleCalId=j.calendarId||'primary'; S.googleCalLastSync=''; saveS();
+      showToast('Googleカレンダーと連携しました');
+    } else { showToast('Google連携に失敗しました'+(j&&j.error?('：'+j.error):''),'error'); }
+    try{ history.replaceState(null,'',redirect); }catch(_){}
+    try{ sessionStorage.removeItem('gcal_state'); }catch(_){}
+  }catch(e){}
+}
+async function syncGoogleCal(){
+  if(!GOOGLE_CAL_CLIENT_ID){ showToast('Google連携はサーバ設定後に有効になります','info'); return; }
+  if(!S.googleCalConnected){ showToast('先にGoogleと連携してください','info'); return; }
+  showToast('Googleと同期中…');
+  try{
+    var wid=(typeof curWsId==='function')?curWsId():null;
+    var evs=(S.events||[]).filter(function(e){ return !wid||!e.workspaceId||e.workspaceId===wid; });
+    var r=await fetch(_googleCalFnUrl(),{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY},
+      body:JSON.stringify({action:'sync',familyId:(S.familyId||''),since:(S.googleCalLastSync||''),events:evs})});
+    var j=await r.json().catch(function(){return{};});
+    if(!r.ok || !j || !j.ok){ showToast('同期に失敗しました'+(j&&j.error?('：'+j.error):''),'error'); return; }
+    // Google→Familink：取得分を LWW マージ
+    var incoming=(j.events||[]);
+    if(incoming.length && typeof _mergeSyncArray==='function'){
+      S.events=_mergeSyncArray(S.events||[], incoming);
+    } else if(incoming.length){
+      incoming.forEach(function(ge){ if(!(S.events||[]).some(function(e){return e.id===ge.id;})) (S.events=S.events||[]).push(ge); });
+    }
+    S.googleCalLastSync=new Date().toISOString(); saveS();
+    try{ if(typeof renderCal==='function') renderCal(); if(typeof renderHome==='function') renderHome(); }catch(_){}
+    showToast('Googleと同期しました（反映 '+incoming.length+' 件）');
+  }catch(e){ showToast('同期に失敗しました','error'); }
+}
+function disconnectGoogleCal(){
+  S.googleCalConnected=false; S.googleCalLastSync=''; saveS();
+  showToast('Google連携を解除しました');
+  try{ openCalSyncModal(); }catch(e){}
+}
+
+/* ── 統一ハブ：カレンダー連携 ── */
+function _calSyncRow(icon, title, sub, onclick, state){
+  var badge = state==='soon' ? '<span style="font-size:10px;font-weight:700;color:#B26B00;background:#FFF4E0;border-radius:999px;padding:2px 8px;margin-left:6px;">準備中</span>'
+            : state==='on'   ? '<span style="font-size:10px;font-weight:700;color:#1E7D34;background:#E7F6EC;border-radius:999px;padding:2px 8px;margin-left:6px;">連携中</span>' : '';
+  return '<button class="settings-item" onclick="'+onclick+'" style="border-radius:12px;padding:13px 14px;">'
+    + '<div style="display:flex;align-items:center;gap:12px;width:100%;">'
+    + '<div style="width:34px;height:34px;border-radius:9px;background:var(--bg-muted);display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+icon+'</div>'
+    + '<div style="flex:1;text-align:left;min-width:0;"><div style="font-size:14px;font-weight:700;display:flex;align-items:center;">'+H(title)+badge+'</div>'
+    + '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;line-height:1.5;">'+H(sub)+'</div></div>'
+    + '<div style="color:var(--text-muted);flex-shrink:0;">›</div></div></button>';
+}
+function openCalSyncModal(){
+  var m=document.getElementById('m-cal-sync');
+  if(!m){ m=document.createElement('div'); m.id='m-cal-sync'; m.className='modal-backdrop hidden'; document.body.appendChild(m); }
+  var feedOn=!!CAL_FEED_URL, gOn=!!GOOGLE_CAL_CLIENT_ID, gConn=gOn && !!S.googleCalConnected;
+  var i_dl   = ICON('download',18);
+  var i_sync = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>';
+  var i_up   = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
+  var i_g    = '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M22.56 20.4v6.95h9.66c-.4 2.1-1.6 3.88-3.4 5.07v4.2h5.5c3.22-2.96 5.08-7.34 5.08-12.55 0-1.21-.11-2.38-.31-3.5z"/><path fill="#34A853" d="M22.56 41c4.6 0 8.46-1.52 11.28-4.13l-5.5-4.2c-1.52 1.02-3.47 1.62-5.78 1.62-4.44 0-8.2-3-9.55-7.04H7.34v4.42C10.14 37.27 15.96 41 22.56 41z"/><path fill="#FBBC05" d="M13.01 27.25c-.34-1.02-.54-2.11-.54-3.25s.2-2.23.54-3.25v-4.42H7.34A18.94 18.94 0 0 0 5 24c0 3.06.74 5.95 2.04 8.5z"/><path fill="#EA4335" d="M22.56 13.7c2.5 0 4.75.86 6.52 2.55l4.88-4.88C30.99 8.6 27.16 7 22.56 7 15.96 7 10.14 10.73 7.34 16.13l5.97 4.62c1.36-4.04 5.11-7.05 9.55-7.05z"/></svg>';
+  var i_line = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#06C755"><path d="M12 2C6.48 2 2 5.73 2 10.3c0 4.09 3.58 7.51 8.42 8.16.33.07.77.22.88.5.1.26.07.66.03.92l-.14.86c-.04.26-.2 1.02.89.56 1.1-.46 5.9-3.48 8.05-5.96C21.4 14.1 22 12.3 22 10.3 22 5.73 17.52 2 12 2z"/></svg>';
+
+  var html = '<div class="modal" style="max-height:86vh;overflow-y:auto;">'
+    + '<div class="modal-grip"></div>'
+    + '<div class="modal-title">カレンダー連携</div>'
+    + '<div style="font-size:12px;color:var(--text-sub);margin:0 0 14px;line-height:1.55;">Familink の予定を、お使いのカレンダー（iPhone / Google / Yahoo）と連携します。LINE へは共有で送れます。</div>'
+
+    + '<div style="font-size:11px;font-weight:700;color:var(--text-muted);letter-spacing:.4px;margin:4px 2px 8px;">書き出す（Familink → カレンダー）</div>'
+    + '<div style="display:flex;flex-direction:column;gap:8px;">'
+    + _calSyncRow(i_dl, '全予定を書き出す（.ics）', 'iPhone / Google / Yahoo に取り込み。1ファイルでまとめて追加', 'exportAllEventsToIcs()')
+    + _calSyncRow(i_sync, '自動更新で購読（webcal）', feedOn ? '一度登録すれば追加予定が自動で反映されます' : 'サーバ設定で有効化（手順書あり）', feedOn?'openCalFeedSubscribe()':"showToast('購読URLはサーバ設定後に有効になります（手順書: CALENDAR-SYNC-SETUP）','info')", feedOn?'':'soon')
+    + (feedOn ? _calSyncRow(i_up, '購読URLをコピー', 'Google/Yahoo は「URLで追加」に貼り付け', 'copyCalFeedUrl()') : '')
+    + '</div>'
+
+    + '<div style="font-size:11px;font-weight:700;color:var(--text-muted);letter-spacing:.4px;margin:16px 2px 8px;">Google と双方向同期</div>'
+    + '<div style="display:flex;flex-direction:column;gap:8px;">'
+    + (gConn
+        ? _calSyncRow(i_g, '今すぐ同期', (S.googleCalLastSync?('前回: '+_fmtRel(S.googleCalLastSync)):'Google の変更も Familink に反映'), 'syncGoogleCal()', 'on')
+          + _calSyncRow(i_sync, '連携を解除', 'Google との同期を停止します', 'disconnectGoogleCal()')
+        : _calSyncRow(i_g, 'Google と連携する', gOn?'双方向同期を開始（Googleでログイン）':'サーバ設定で有効化（Google Cloud / OAuth）', gOn?'startGoogleCalConnect()':"showToast('Google連携はサーバ設定後に有効になります（手順書: CALENDAR-SYNC-SETUP）','info')", gOn?'':'soon'))
+    + '</div>'
+
+    + '<div style="font-size:11px;font-weight:700;color:var(--text-muted);letter-spacing:.4px;margin:16px 2px 8px;">取り込む・共有する</div>'
+    + '<div style="display:flex;flex-direction:column;gap:8px;">'
+    + _calSyncRow('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg>', '.ics を取り込む', 'Google / Yahoo から書き出した予定ファイルを追加', "closeModal('m-cal-sync');openIcsImportModal()")
+    + _calSyncRow(i_line, '今月の予定を LINE で送る', 'ご家族のトークへまとめて共有', 'shareMonthToLine()')
+    + '</div>'
+
+    + '<details style="margin-top:16px;"><summary style="font-size:12px;font-weight:700;color:var(--text-sub);cursor:pointer;padding:8px 0;">各アプリでの取り込み手順</summary>'
+    + '<div style="font-size:11px;color:var(--text-muted);line-height:1.7;padding:4px 2px 0;">'
+    + '<b>iPhone（Apple）</b>：書き出した .ics を開く →「カレンダーに追加」。自動更新は「設定 > カレンダー > アカウント > アカウントを追加 > その他 > 照会するカレンダーを追加」に購読URLを貼り付け。<br>'
+    + '<b>Google</b>：PC版 Google カレンダー →「他のカレンダー + > URLで追加」に購読URLを貼り付け（取込は「インポート」で .ics 選択）。<br>'
+    + '<b>Yahoo!</b>：Yahoo!カレンダーの「インポート」から .ics を選択。<br>'
+    + '<b>LINE</b>：共有ボタンでトークに送信（公式の予定同期機能は提供されていないため共有形式です）。'
+    + '</div></details>'
+
+    + '<div class="modal-actions" style="margin-top:16px;"><button class="btn btn-ghost btn-block" onclick="closeModal(\'m-cal-sync\')">閉じる</button></div>'
+    + '</div>';
+  m.innerHTML=html;
+  try{ openModal('m-cal-sync'); }catch(e){ m.classList.remove('hidden'); }
+}
+/* 相対時刻（簡易）: 同期の前回表示に使用 */
+function _fmtRel(iso){
+  try{ var d=new Date(iso), s=Math.floor((Date.now()-d.getTime())/1000);
+    if(s<60) return 'たった今'; if(s<3600) return Math.floor(s/60)+'分前';
+    if(s<86400) return Math.floor(s/3600)+'時間前'; return Math.floor(s/86400)+'日前';
+  }catch(e){ return ''; }
 }
 
 
@@ -27958,6 +28294,8 @@ async function runFamilyShareSelfTest() {
 
 
 window.addEventListener('DOMContentLoaded', init);
+/* Google カレンダー連携の OAuth 戻り（?code&state）を処理。未設定(GOOGLE_CAL_CLIENT_ID='')時は即 return で無害 */
+window.addEventListener('DOMContentLoaded', function(){ setTimeout(function(){ try{ handleGoogleCalRedirect(); }catch(e){} }, 400); });
 
 /* ============================================================
    Wave 46：iPhone らしい自然なジェスチャー
@@ -29000,12 +29338,25 @@ async function _oauthSignIn(provider) {
           <div style="color:var(--text-muted);">›</div>
         </div>
       </button>
+      <button class="settings-item" onclick="(function(){var e=_getEditingEvent();if(!e){showToast('保存された予定でのみ共有できます','error');return;}shareEventToLine(e.id);closeModal('m-export-cal');})()" style="border-radius:12px;padding:14px;">
+        <div style="display:flex;align-items:center;gap:12px;width:100%;">
+          <div style="width:34px;height:34px;border-radius:8px;background:#06C755;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 2C6.48 2 2 5.73 2 10.3c0 4.09 3.58 7.51 8.42 8.16.33.07.77.22.88.5.1.26.07.66.03.92l-.14.86c-.04.26-.2 1.02.89.56 1.1-.46 5.9-3.48 8.05-5.96C21.4 14.1 22 12.3 22 10.3 22 5.73 17.52 2 12 2z"/></svg>
+          </div>
+          <div style="flex:1;text-align:left;">
+            <div style="font-size:14px;font-weight:700;">LINE で共有</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">ご家族のトークへこの予定を送る</div>
+          </div>
+          <div style="color:var(--text-muted);">›</div>
+        </div>
+      </button>
     </div>
     <div style="font-size:10px;color:var(--text-muted);margin-top:14px;line-height:1.5;">
-      ※ Yahoo / LINE カレンダーは公式 API 連携の実装は今後対応予定。.ics 経由での取込が可能です。<br>
-      ※ Google Calendar の双方向同期は v1.0 で対応予定です。
+      ※ Apple / Google / Yahoo は .ics で取込、自動更新や Google 双方向は「カレンダー連携」から設定できます。<br>
+      ※ LINE は公式の予定同期機能が無いため、共有（トーク送信）で対応しています。
     </div>
-    <div class="modal-actions" style="margin-top:14px;">
+    <div class="modal-actions" style="margin-top:14px;display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-outline btn-block" onclick="closeModal('m-export-cal');openCalSyncModal()">カレンダー連携メニューを開く</button>
       <button class="btn btn-ghost btn-block" onclick="closeModal('m-export-cal')">閉じる</button>
     </div>
   </div>

@@ -23254,3 +23254,45 @@ Web Push（アプリを閉じても届く通知）実装：クライアント/SW
 ### コミット
 - ハッシュ: （後述）
 - メッセージ: honest: プレミアム容量表記を実装準拠の非断定表現へ（誇大リスク解消）＋docs同期
+
+## 2026-12-17 (追補2) env: MacBook(claude.ai/code)  branch: main
+
+### 作業名
+外部カレンダー連携の構築（ICS一括/購読フィード/LINE共有/Google双方向）
+
+### 変更ファイル
+- app-source/familink.html（連携フラグ・PERSIST+5キー・ICS一括書き出し/LINE/購読/Google client・統一ハブ m-cal-sync・導線）
+- docs/edge-functions/calendar-feed/index.ts（新規・購読フィード）
+- docs/edge-functions/google-calendar-sync/index.ts（新規・OAuth交換/双方向sync）
+- docs/calendar-sync-sql.sql（新規・fl_cal_feeds / fl_google_cal + RLS）
+- docs/CALENDAR-SYNC-SETUP.md（新規・B/C セットアップ手順）
+- docs/index.html / docs/sw.js（v20261217c 同期）
+
+### 変更内容
+- 既存の「単一書き出し」「.ics取り込み」は維持しつつ、散在機能を統一ハブ「カレンダー連携」に集約。
+- Phase A（設定不要・即利用可）: 全予定を.ics一括書き出し（RRULE+UNTIL/VALARM/終日/場所対応）、
+  LINE共有（予定/今月分）、1予定のGoogle追加、各アプリ取り込み手順。
+- Phase B（要デプロイ）: calendar-feed Edge Function で webcal 自動更新購読。feedToken は fl_cal_feeds で検証。
+- Phase C（要デプロイ+Google Cloud）: google-calendar-sync Edge Function（OAuth交換→refresh_token保管→双方向upsert）。
+  client側OAuth開始/戻り処理/同期/解除を実装。秘密鍵はサーバのみ（§13厳守）。
+- 未設定機能はハブ上で「準備中」明示（§13.4）。フラグ CAL_FEED_URL / GOOGLE_CAL_CLIENT_ID が空の間は無害。
+
+### テスト結果
+- node qa_full_test.js → 84/84 PASS
+- カレンダー4スイート（allday/integrity/memberfilter/taptarget）→ 37/0
+- ICS書き出し検証: 3予定/終日/RRULE+UNTIL/VALARM/LOCATION を正しく出力・pageerror0。ハブ表示・開閉OK。
+
+### 未確認事項
+- Phase B/C は本番デプロイ+（C）Google Cloud 設定が前提（手順書: docs/CALENDAR-SYNC-SETUP.md）。当方では実デプロイ検証不可。
+- Google 双方向の削除伝播は未対応（追加・更新のみ）。
+
+### iPhone確認ポイント
+- カレンダー右上「連携」→ ハブ表示。「全予定を書き出す」で .ics が開き「カレンダーに追加」できること。
+- 「今月の予定を LINE で送る」でトーク送信画面が出ること。
+
+### 次にやること
+- （ユーザー）Phase B/C を有効化したい場合は docs/CALENDAR-SYNC-SETUP.md に従い SQL適用→deploy→フラグ設定。
+
+### コミット
+- ハッシュ: （後述）
+- メッセージ: feat: 外部カレンダー連携（ICS一括/購読フィード/LINE/Google双方向）を構築
