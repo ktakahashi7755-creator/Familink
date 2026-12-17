@@ -23215,3 +23215,42 @@ Web Push（アプリを閉じても届く通知）実装：クライアント/SW
 
 ### コミット
 - 本コミット（main）
+
+## 2026-12-17 (追補) env: MacBook(claude.ai/code)  branch: main
+
+### 作業名
+実機確認ブロッカーの特定＋プレミアム容量表記の誇大リスク解消
+
+### 変更ファイル
+- app-source/familink.html
+- docs/index.html / docs/sw.js（v20261217b 同期）
+- docs/worklog.md
+
+### 変更内容
+- GitHub Pages デプロイが7月から全失敗していることを特定（原因: github-pages 環境の保護ルールで main が不許可 → `waiting`→`failure`）。コード問題ではなく GitHub 設定問題。API（/pages, /environments）はプロキシ遮断で当方から修正不可のため、実機確認は Artifact(claude.ai) 公開で代替。
+- プレミアムのストレージ表記「無料500MB/プレミアム20GB」が LocalStorage(base64) 実装と乖離（誇大表現・審査リスク §13.3）。実装準拠の非断定表現へ統一（4箇所）:
+  - ストレージ管理モーダルのアップセル文言
+  - プレミアム機能カード（名称・詳細）
+  - プラン比較表の行（保存できる数: 標準→大きく拡張）
+  - メニューのプレミアム訴求文
+- 実在クラウド20GBは大規模インフラ実装（人間確認必須領域）のため未実装。安全側（正直表現）を採用。
+
+### テスト結果
+- node qa_full_test.js → 84/84 PASS
+- tools/qa_content_test（22/0・プレミアム制限表記の実値一致を含む）/ final_smoke（8/0）/ release（8/0）→ 全PASS
+- s-premium スクショ目視: pageerror0・新表現表示・β版バナー表示を確認
+
+### 未確認事項
+- GitHub Pages の環境保護ルール解除はユーザー操作が必要（当方API不可）。解除までは Artifact リンクで実機確認。
+
+### iPhone確認ポイント
+- Artifact リンクでプレミアム画面の容量表記が「たっぷり保存/大きく拡張」になっていること
+- ゲスト導線「登録なしで、今すぐ試してみる」から主要画面が破綻なく開くこと
+
+### 次にやること
+- （ユーザー操作可能時）github-pages 環境で main を許可 → 自動デプロイ復旧
+- Web Push / Stripe 本番設定（手順書: docs/WEB-PUSH-SETUP.md, docs/BILLING-SETUP.md）
+
+### コミット
+- ハッシュ: （後述）
+- メッセージ: honest: プレミアム容量表記を実装準拠の非断定表現へ（誇大リスク解消）＋docs同期

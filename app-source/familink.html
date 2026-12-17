@@ -9040,7 +9040,7 @@ function renderStorageModal() {
     +   '<div style="font-size:11px;color:'+barColor+';margin-top:6px;font-weight:600;">'+s.pct+'%</div>'
     + '</div>'
     + (warn ? '<div class="cf-warn '+(warn==='danger'?'danger':'')+'">'+(warn==='danger' ? ICON('warning',13)+' 容量がほぼ上限です。新しい写真を保存できません。下記の整理をご検討ください。' : '注意：容量が 70% を超えました。早めの整理をおすすめします。')+'</div>' : '')
-    + (!S.isPremiumUser && warn ? '<div style="margin-top:10px;padding:12px 14px;background:linear-gradient(135deg,#EBF4FF,#FFF8EC);border-radius:12px;border:1px solid #D8E8FF;display:flex;align-items:center;justify-content:space-between;gap:10px;"><div><div style="font-size:12px;font-weight:700;color:var(--text);" style="display:flex;align-items:center;gap:5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l4 6 6-8 6 8 4-6-1 12H3z"/></svg>ストレージを20GBに拡張</div><div style="font-size:11px;color:var(--text-sub);">プレミアムで容量の問題を解決できます</div></div><button onclick="closeModal(\'m-storage\');go(\'s-premium\')" style="flex-shrink:0;background:var(--grad-blue-violet);color:#fff;border:none;border-radius:var(--r-full);font-size:12px;font-weight:700;padding:8px 14px;cursor:pointer;">詳しく</button></div>' : '')
+    + (!S.isPremiumUser && warn ? '<div style="margin-top:10px;padding:12px 14px;background:linear-gradient(135deg,#EBF4FF,#FFF8EC);border-radius:12px;border:1px solid #D8E8FF;display:flex;align-items:center;justify-content:space-between;gap:10px;"><div><div style="font-size:12px;font-weight:700;color:var(--text);" style="display:flex;align-items:center;gap:5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l4 6 6-8 6 8 4-6-1 12H3z"/></svg>写真をもっとたっぷり保存</div><div style="font-size:11px;color:var(--text-sub);">プレミアムなら保存できる数が広がります</div></div><button onclick="closeModal(\'m-storage\');go(\'s-premium\')" style="flex-shrink:0;background:var(--grad-blue-violet);color:#fff;border:none;border-radius:var(--r-full);font-size:12px;font-weight:700;padding:8px 14px;cursor:pointer;">詳しく</button></div>' : '')
     + '<div style="font-size:12px;color:var(--text-muted);font-weight:700;margin:14px 0 6px;letter-spacing:.5px;">内訳</div>'
     + _renderStorageRow('アルバム写真', s.albumBytes, s.albumCount,
         [['delete-album-old','古い10件を削除', s.albumCount > 0],
@@ -21121,9 +21121,9 @@ function renderPremium() {
       desc:'家族の予定・タスク・家計管理を、広告に邪魔されず快適に使えます。',
       detail:'無料プランでは画面に広告が表示されます。プレミアムでは一切表示されません。' },
     { icon: _si('<polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>', '#0A84FF'),
-      bg:'#EEF5FF', name:'ストレージを20GBまで拡張',
+      bg:'#EEF5FF', name:'写真や思い出をたっぷり保存',
       desc:'写真、動画、書類、思い出をまとめて保存できます。',
-      detail:'無料プランのストレージ上限は500MBです。プレミアムでは20GBまで利用できます。' },
+      detail:'無料プランでは保存できる数に上限があります。プレミアムなら上限が大きく広がり、写真や思い出をたっぷり残せます。' },
     { icon: _si('<path d="M2 8l4 6 6-8 6 8 4-6-1 12H3z"/><line x1="3" y1="20" x2="21" y2="20"/>', '#D97706'),
       bg:'#FFFAEB', name:'プレミアムアバターが使える',
       desc:'家族メンバーごとに特別なアバターを設定できます。',
@@ -21147,7 +21147,7 @@ function renderPremium() {
   const rows = [
     ['価格',          '¥0',       '¥480/月'],
     ['広告非表示',     '—',        '✓'],
-    ['ストレージ',     '500MB',    '20GB'],
+    ['保存できる数',   '標準',     '大きく拡張'],
     ['Hoku利用',      '1日5回',   '無制限'],
     ['プレミアムアバター','—',     '✓'],
     ['写真/書類管理',  '基本機能', '拡張機能'],
@@ -21892,7 +21892,7 @@ function renderSettings() {
     ? '<div class="menu-premium-member"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E8960A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l4 6 6-8 6 8 4-6-1 12H3z"/><line x1="3" y1="20" x2="21" y2="20"/></svg>プレミアム会員</div>'
       + '<div style="font-size:12px;color:var(--text-sub);margin-top:4px;">すべての機能が使い放題です</div>'
     : '<div class="menu-premium-title"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E8960A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l4 6 6-8 6 8 4-6-1 12H3z"/><line x1="3" y1="20" x2="21" y2="20"/></svg>Familink Premium</div>'
-      +'<div class="menu-premium-desc">広告なし・Hoku無制限・20GBストレージ<br><strong style="color:#0A84FF">今なら30日間無料</strong>で体験できます</div>'
+      +'<div class="menu-premium-desc">広告なし・Hoku無制限・たっぷり保存<br><strong style="color:#0A84FF">今なら30日間無料</strong>で体験できます</div>'
       +'<button class="menu-premium-btn" onclick="go(\'s-premium\')">30日間無料でためす →</button>';
 
   const mailIcon = si('<path d="M4 4h16v16H4z" fill="none"/><path d="M2 6l10 7L22 6"/><rect x="2" y="4" width="20" height="16" rx="2"/>','#0A84FF');
