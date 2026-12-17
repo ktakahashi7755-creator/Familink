@@ -5,7 +5,7 @@
 /* Familink: オフライン対応＋即時起動。版数 V は docs 同期(§12.3)で更新する。
    通常は開いた瞬間にキャッシュから即表示。新版がある時だけ SW が自動で入れ替わり、
    1回だけ自動リロードして最新へ（古いキャッシュに張り付かない・手動操作不要）。 */
-var V='v20260615j';
+var V='v20261217a';
 if('serviceWorker' in navigator){
   var _flReloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', function(){
@@ -1764,7 +1764,7 @@ body.album-selecting #tabbar, body.album-selecting #hoku-fab, body.album-selecti
 .cal-det-card:active { background: var(--bg-muted); }
 .cal-det-bar { width: 4px; flex-shrink: 0; }
 .cal-det-body { flex: 1; padding: 9px 14px 9px 10px; min-width: 0; }
-.cal-det-time { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 2px; }
+.cal-det-time { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 2px; font-variant-numeric: tabular-nums; }
 .cal-det-title { font-size: 14px; font-weight: 700; color: var(--text); }
 .cal-det-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
 .cal-det-mem-name { font-size: 11px; color: var(--text-muted); }
@@ -1843,7 +1843,7 @@ body.album-selecting #tabbar, body.album-selecting #hoku-fab, body.album-selecti
 }
 .cal-wk-ev:active { transform: scale(.96); }
 .cal-wk-ev.dragging { opacity: .55; box-shadow: 0 4px 12px rgba(0,0,0,.25); transform: scale(1.04); }
-.cal-wk-ev .wk-ev-time { font-size: 9px; font-weight: 600; opacity: .9; }
+.cal-wk-ev .wk-ev-time { font-size: 9px; font-weight: 600; opacity: .9; font-variant-numeric: tabular-nums; }
 .cal-wk-ev .wk-ev-title { font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-wk-ev .wk-ev-mem { font-size: 9px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -1867,7 +1867,7 @@ body.album-selecting #tabbar, body.album-selecting #hoku-fab, body.album-selecti
 .cal-list-card:active { background: var(--bg-muted); }
 .cal-list-bar { width: 4px; flex-shrink: 0; }
 .cal-list-body { flex: 1; padding: 10px 14px 10px 10px; }
-.cal-list-time { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+.cal-list-time { font-size: 11px; color: var(--text-muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cal-list-title { font-size: 14px; font-weight: 700; color: var(--text); margin-top: 1px; }
 .cal-list-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
 
@@ -2065,7 +2065,7 @@ body.album-selecting #tabbar, body.album-selecting #hoku-fab, body.album-selecti
 .budget-row { display: flex; justify-content: space-between; margin-bottom: 14px; }
 .budget-item label { font-size: 11px; opacity: .75; display: block; margin-bottom: 4px; font-weight: 500; }
 .budget-item .amount { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.budget-bal { font-size: 14px; opacity: .88; margin-top: 4px; font-weight: 600; }
+.budget-bal { font-size: 14px; opacity: .88; margin-top: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .type-toggle {
   display: flex; margin: 0 16px 16px;
   background: rgba(118,118,128,0.12); border-radius: var(--r-full); padding: 3px; gap: 3px;
@@ -2289,7 +2289,7 @@ body.album-selecting #tabbar, body.album-selecting #hoku-fab, body.album-selecti
 }
 .notif-title { font-size: 14px; font-weight: 700; margin-bottom: 2px; word-break: break-word; overflow-wrap: anywhere; }
 .notif-desc  { font-size: 13px; color: var(--text-sub); line-height: 1.4; }
-.notif-time  { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+.notif-time  { font-size: 11px; color: var(--text-muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
 .notif-dot   { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); flex-shrink: 0; margin-top: 6px; }
 
 /* ============================================================
@@ -3921,7 +3921,8 @@ select:focus-visible, a:focus-visible {
       Apple で続行
     </button>
 
-    <a class="ob2-link-guest" onclick="supaEntryClickGuest()">ログインせずに体験する</a>
+    <a class="ob2-link-guest" onclick="supaEntryClickGuest()">登録なしで、今すぐ試してみる</a>
+    <div style="text-align:center;font-size:11px;color:var(--text-muted);line-height:1.6;margin-top:8px;padding:0 16px;">広告・追跡はありません。データは許可したご家族だけと共有されます。</div>
 
     <div class="ob2-footer">
       <a class="ob2-footer-link" onclick="openLegalDoc('terms')">利用規約</a>
@@ -5550,7 +5551,7 @@ select:focus-visible, a:focus-visible {
   <div class="modal" style="text-align:center;max-width:340px;">
     <img id="tour-offer-hoku" alt="Hoku" style="width:96px;height:96px;object-fit:contain;margin:6px auto 10px;display:block;" onerror="this.style.display='none'">
     <div style="font-size:18px;font-weight:800;color:var(--text);margin-bottom:6px;">Familink へようこそ！</div>
-    <div style="font-size:13px;color:var(--text-sub);line-height:1.7;margin-bottom:16px;">実際のボタンを順番に光らせながら、<br>使い方を約1分でご案内できます。</div>
+    <div style="font-size:13px;color:var(--text-sub);line-height:1.7;margin-bottom:16px;">毎日の段取りがラクになるポイントを、<br>約1分でやさしくご案内します。</div>
     <button class="tour-cta" style="margin-bottom:8px;" onclick="closeModal('m-tour-offer');setTimeout(function(){startAppTour();},260);">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21"/></svg>
       実演ツアーを見る（約1分）</button>
@@ -8737,7 +8738,7 @@ function ICON(name, size) {
   size = size || 20;
   const p = HOKU_ICON_PATHS[name] || HOKU_ICON_PATHS.grid;
   return '<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" '
-    + 'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" '
+    + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
     + 'style="display:inline-block;vertical-align:middle;flex:none;">'+p+'</svg>';
 }
 
@@ -9358,13 +9359,13 @@ function avHtml(memberId, size=36, fontSize=14, extraStyle='') {
     const avatarId = (S.userAvatars||{})[memberId];
     const avatarDef = AVATARS_ALL.find(a=>a.id===avatarId);
     if(avatarDef) {
-      return `<div class="av" style="width:${sz};height:${sz};background:${H(m.grad)};overflow:hidden;${extraStyle}"><img src="${avatarDef.src}" style="width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;" alt="${H(m.name)}"></div>`;
+      return `<div class="av" style="width:${sz};height:${sz};background:${H(m.grad)};overflow:hidden;${extraStyle}"><img decoding="async" src="${avatarDef.src}" style="width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;" alt="${H(m.name)}"></div>`;
     }
   }
   // カスタム写真（ユーザー撮影）はそのまま、白余白の前提なし
   const photo = (S.userPhotos||{})[memberId];
   if(photo) {
-    return `<div class="av" style="width:${sz};height:${sz};background:${H(m.grad)};overflow:hidden;${extraStyle}"><img src="${H(photo)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" alt="${H(m.name)}"></div>`;
+    return `<div class="av" style="width:${sz};height:${sz};background:${H(m.grad)};overflow:hidden;${extraStyle}"><img decoding="async" src="${H(photo)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" alt="${H(m.name)}"></div>`;
   }
   // デフォルト（グラデーション＋文字）
   return `<div class="av" style="background:${H(m.grad)};width:${sz};height:${sz};font-size:${fs};${extraStyle}">${H(m.av)}</div>`;
@@ -11564,6 +11565,7 @@ function renderHome() {
   : `<div class="empty" style="padding:6px 0 2px;">
       <img src="${IMGS.sleep}" alt="" style="width:72px;height:72px;object-fit:contain;opacity:.9;filter:drop-shadow(0 2px 6px rgba(0,0,0,.08))">
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">まだ投稿はありません</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px;opacity:.82;">タップして最初のひとことを残せます</div>
     </div>`;
 
   // ── タスクコンテンツ ──
@@ -17610,7 +17612,7 @@ function _renderMemoAttach() {
   let h = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">';
   _memoAttachBuf.forEach(function(att, i){
     h += '<div style="position:relative;width:64px;height:64px;flex:none;">'
-      + '<img alt="メモの写真" src="'+H(att.dataUrl)+'" onclick="openDocPhoto(_memoAttachBuf['+i+'].dataUrl,(document.getElementById(\'memo-title\').value||\'メモの写真\'))" style="width:64px;height:64px;object-fit:cover;border-radius:9px;cursor:zoom-in;border:1px solid var(--border-light);">'
+      + '<img loading="lazy" decoding="async" alt="メモの写真" src="'+H(att.dataUrl)+'" onclick="openDocPhoto(_memoAttachBuf['+i+'].dataUrl,(document.getElementById(\'memo-title\').value||\'メモの写真\'))" style="width:64px;height:64px;object-fit:cover;border-radius:9px;cursor:zoom-in;border:1px solid var(--border-light);">'
       + '<button onclick="memoRemoveAttach('+i+')" aria-label="削除" style="position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;border:2px solid #fff;font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">×</button>'
       + '</div>';
   });
